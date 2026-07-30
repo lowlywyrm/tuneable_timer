@@ -1,5 +1,6 @@
 import "./App.css";
 import { useState, useEffect } from "react";
+import { useNoSleep } from "./useNoSleep";
 
 const getTimeSeconds = (hour: number, minute: number, second: number) => {
   console.log("getTimeSeconds");
@@ -37,6 +38,7 @@ function App() {
   const [buttonState, setButtonState] = useState<"submit" | "pause" | "stop">(
     "submit"
   );
+  const { enableNoSleep, disableNoSleep } = useNoSleep();
 
   useEffect(() => {
     let intervalId: number;
@@ -91,7 +93,13 @@ function App() {
     if (buttonState === "submit") {
       submitTime();
     } else if (buttonState === "pause") {
-      setIsPaused(!isPaused);
+      const nextPaused = !isPaused;
+      setIsPaused(nextPaused);
+      if (nextPaused) {
+        disableNoSleep();
+      } else {
+        enableNoSleep();
+      }
     } else if (buttonState === "stop") {
       resetTimer();
     }
@@ -128,9 +136,11 @@ function App() {
     setFlashColor("red");
     setIsPaused(false);
     setButtonState("pause");
+    enableNoSleep();
   };
 
   const resetTimer = () => {
+    disableNoSleep();
     setTimeLeft(null);
     setInitialTime(null);
     setIsFlashing(false);
