@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <title>Tuneable Timer</title>
+    <style>
+      :root {
+        font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
+        line-height: 1.5;
+        font-weight: 400;
+        color-scheme: light dark;
+        color: rgba(255, 255, 255, 0.87);
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        min-height: 100dvh;
+      }
+
+      .app-container {
+        background-color: #242424;
+        min-height: 100vh;
+        min-height: 100dvh;
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        transition: background-color 0.1s;
+        gap: 0.75rem;
+        padding: 1rem;
+      }
+
+      .time-input-container {
+        display: flex;
+        gap: 1rem;
+        margin-bottom: 1rem;
+      }
+
+      .time-input-container input {
+        font-size: 2rem;
+        width: 4rem;
+        text-align: center;
+        padding: 0.5rem;
+        border: 2px solid #ccc;
+        border-radius: 4px;
+      }
+
+      button {
+        border-radius: 8px;
+        border: 1px solid transparent;
+        padding: 0.6em 1.2em;
+        font-size: 1em;
+        font-weight: 500;
+        font-family: inherit;
+        background-color: #1a1a1a;
+        color: inherit;
+        cursor: pointer;
+        transition: border-color 0.25s;
+      }
+
+      button:hover {
+        border-color: #646cff;
+      }
+
+      button:focus,
+      button:focus-visible {
+        outline: 4px auto -webkit-focus-ring-color;
+      }
+
+      .countdown-display {
+        margin-top: 2rem;
+        font-size: 2rem;
+        font-weight: bold;
+      }
+
+      .countdown-display.hidden,
+      #stopButton.hidden {
+        display: none;
+      }
+
+      @media (prefers-color-scheme: light) {
+        :root {
+          color: #213547;
+        }
+
+        button {
+          background-color: #f9f9f9;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app-container" id="app">
+      <div class="time-input-container">
+        <input id="hourInput" value="0" type="text" inputmode="numeric" />
+        <input id="minuteInput" value="0" type="text" inputmode="numeric" />
+        <input id="secondInput" value="0" type="text" inputmode="numeric" />
+      </div>
+      <button id="mainButton" type="button">Start</button>
+      <button id="stopButton" class="hidden" type="button">Stop</button>
+      <div id="countdownDisplay" class="countdown-display hidden">
+        <h2 id="countdownText">00:00:00</h2>
+      </div>
+    </div>
+
+    <script>
+      const app = document.getElementById("app");
+      const hourInput = document.getElementById("hourInput");
+      const minuteInput = document.getElementById("minuteInput");
+      const secondInput = document.getElementById("secondInput");
+      const mainButton = document.getElementById("mainButton");
+      const stopButton = document.getElementById("stopButton");
+      const countdownDisplay = document.getElementById("countdownDisplay");
+      const countdownText = document.getElementById("countdownText");
+
+      let timeLeft = null;
+      let initialTime = null;
+      let isFlashing = false;
+      let flashColor = "red";
+      let isPaused = false;
+      let buttonState = "submit";
+      let countdownIntervalId = null;
+      let flashIntervalId = null;
+
+      function getTimeSeconds(hour, minute, second) {
+        return hour * 3600 + minute * 60 + second;
+      }
+
+      function formatTime(seconds) {
+        const hours = Math.floor(seconds / 3600);
+        const minutes = Math.floor((seconds % 3600) / 60);
+        const remainingSeconds = seconds % 60;
+        return `${hours.toString().padStart(2, "0")}:${minutes
+          .toString()
+          .padStart(2, "0")}:${remainingSeconds.toString().padStart(2, "0")}`;
+      }
+
+      function normalizeTimeInput(input) {
+        if (input.value === "") {
+          input.value = "0";
+        }
+        if (/[^\d]/.test(input.value)) {
+          input.value = "0";
+        }
+      }
+
+      function getBackgroundColor() {
+        if (timeLeft === null || initialTime === null) return undefined;
+        if (isFlashing) return flashColor;
+
+        const progress = timeLeft / initialTime;
+        if (progress > 0.5) {
+          const greenIntensity = Math.floor(255 * ((progress - 0.5) * 2));
+          return `rgb(${255 - greenIntensity}, 255, 0)`;
+        }
+        const whiteIntensity = Math.floor(255 * (progress * 2));
+        return `rgb(255, ${whiteIntensity}, 0)`;
+      }
+
+      function clearTimers() {
+        if (countdownIntervalId !== null) {
+          clearInterval(countdownIntervalId);
+          countdownIntervalId = null;
+        }
+        if (flashIntervalId !== null) {
+          clearInterval(flashIntervalId);
+          flashIntervalId = null;
+        }
+      }
+
+      function updateView() {
+        const backgroundColor = getBackgroundColor();
+        app.style.backgroundColor = backgroundColor || "#242424";
+
+        if (buttonState === "submit") {
+          mainButton.textContent = "Start";
+        } else if (buttonState === "pause") {
+          mainButton.textContent = isPaused ? "Resume" : "Pause";
+        } else {
+          mainButton.textContent = "Stop";
+        }
+
+        stopButton.classList.toggle("hidden", buttonState !== "pause");
+
+        if (timeLeft !== null) {
+          countdownDisplay.classList.remove("hidden");
+          countdownText.textContent = formatTime(timeLeft);
+        } else {
+          countdownDisplay.classList.add("hidden");
+        }
+      }
+
+      function startCountdown() {
+        clearTimers();
+
+        if (timeLeft !== null && timeLeft > 0 && !isPaused) {
+          countdownIntervalId = setInterval(() => {
+            if (timeLeft === null) return;
+
+            if (timeLeft === 1) {
+              isFlashing = true;
+              buttonState = "stop";
+              timeLeft = 0;
+              updateView();
+              startFlash();
+              clearInterval(countdownIntervalId);
+              countdownIntervalId = null;
+              return;
+            }
+
+            timeLeft -= 1;
+            updateView();
+          }, 1000);
+        }
+
+        if (isFlashing) {
+          startFlash();
+        }
+      }
+
+      function startFlash() {
+        if (flashIntervalId !== null) {
+          clearInterval(flashIntervalId);
+        }
+        flashIntervalId = setInterval(() => {
+          flashColor = flashColor === "red" ? "white" : "red";
+          updateView();
+        }, 100);
+      }
+
+      function submitTime() {
+        normalizeTimeInput(hourInput);
+        normalizeTimeInput(minuteInput);
+        normalizeTimeInput(secondInput);
+
+        const time = getTimeSeconds(
+          parseInt(hourInput.value, 10),
+          parseInt(minuteInput.value, 10),
+          parseInt(secondInput.value, 10)
+        );
+        if (time === 0) {
+          return;
+        }
+
+        timeLeft = time;
+        initialTime = time;
+        isFlashing = false;
+        flashColor = "red";
+        isPaused = false;
+        buttonState = "pause";
+        updateView();
+        startCountdown();
+      }
+
+      function resetTimer() {
+        clearTimers();
+        timeLeft = null;
+        initialTime = null;
+        isFlashing = false;
+        flashColor = "red";
+        isPaused = false;
+        buttonState = "submit";
+        hourInput.value = "0";
+        minuteInput.value = "0";
+        secondInput.value = "0";
+        updateView();
+      }
+
+      function handleMainButtonClick() {
+        if (buttonState === "submit") {
+          submitTime();
+        } else if (buttonState === "pause") {
+          isPaused = !isPaused;
+          updateView();
+          startCountdown();
+        } else if (buttonState === "stop") {
+          resetTimer();
+        }
+      }
+
+      function handleKeyUp(event) {
+        if (event.key === "Enter") {
+          submitTime();
+        }
+      }
+
+      mainButton.addEventListener("click", handleMainButtonClick);
+      stopButton.addEventListener("click", resetTimer);
+      hourInput.addEventListener("keyup", handleKeyUp);
+      minuteInput.addEventListener("keyup", handleKeyUp);
+      secondInput.addEventListener("keyup", handleKeyUp);
+
+      updateView();
+    </script>
+  </body>
+</html>
