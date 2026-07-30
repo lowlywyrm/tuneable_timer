@@ -137,6 +137,43 @@
       let buttonState = "submit";
       let countdownIntervalId = null;
       let flashIntervalId = null;
+      let wakeLock = null;
+
+      async function requestWakeLock() {
+        if (!("wakeLock" in navigator)) {
+          return;
+        }
+        try {
+          wakeLock = await navigator.wakeLock.request("screen");
+          wakeLock.addEventListener("release", () => {
+            wakeLock = null;
+          });
+        } catch (err) {
+          // Denied when battery is low, page is hidden, or context is not secure (HTTPS).
+          wakeLock = null;
+        }
+      }
+
+      async function releaseWakeLock() {
+        if (wakeLock) {
+          try {
+            await wakeLock.release();
+          } catch (err) {
+            // Already released.
+          }
+          wakeLock = null;
+        }
+      }
+
+      function shouldKeepScreenOn() {
+        return timeLeft !== null;
+      }
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && shouldKeepScreenOn()) {
+          requestWakeLock();
+        }
+      });
 
       function getTimeSeconds(hour, minute, second) {
         return hour * 3600 + minute * 60 + second;
@@ -266,10 +303,12 @@
         buttonState = "pause";
         updateView();
         startCountdown();
+        requestWakeLock();
       }
 
       function resetTimer() {
         clearTimers();
+        releaseWakeLock();
         timeLeft = null;
         initialTime = null;
         isFlashing = false;
