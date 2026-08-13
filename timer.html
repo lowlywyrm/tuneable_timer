@@ -109,7 +109,7 @@
     <div class="app-container" id="app">
       <div class="time-input-container">
         <input id="hourInput" value="0" type="text" inputmode="numeric" />
-        <input id="minuteInput" value="0" type="text" inputmode="numeric" />
+        <input id="minuteInput" value="30" type="text" inputmode="numeric" />
         <input id="secondInput" value="0" type="text" inputmode="numeric" />
       </div>
       <button id="mainButton" type="button">Start</button>
@@ -138,6 +138,9 @@
       let countdownIntervalId = null;
       let flashIntervalId = null;
       let wakeLock = null;
+      let lastHour = "0";
+      let lastMinute = "30";
+      let lastSecond = "0";
 
       async function requestWakeLock() {
         if (!("wakeLock" in navigator)) {
@@ -295,6 +298,10 @@
           return;
         }
 
+        lastHour = hourInput.value;
+        lastMinute = minuteInput.value;
+        lastSecond = secondInput.value;
+
         timeLeft = time;
         initialTime = time;
         isFlashing = false;
@@ -315,9 +322,9 @@
         flashColor = "red";
         isPaused = false;
         buttonState = "submit";
-        hourInput.value = "0";
-        minuteInput.value = "0";
-        secondInput.value = "0";
+        hourInput.value = lastHour;
+        minuteInput.value = lastMinute;
+        secondInput.value = lastSecond;
         updateView();
       }
 
